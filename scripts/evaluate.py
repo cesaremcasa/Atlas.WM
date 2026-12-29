@@ -28,6 +28,7 @@ from atlas_wm.data.episode_dataset import EpisodeATLASDataset
 from atlas_wm.models.continuous_encoder import ContinuousEncoder
 from atlas_wm.models.decoder import Decoder
 from atlas_wm.models.structured_dynamics import StructuredDynamics
+from atlas_wm.utils.paths import normalize_path
 
 
 def load_world_model(
@@ -130,11 +131,13 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=10, help="Open-loop rollout length")
     args = parser.parse_args()
 
-    encoder, dynamics, decoder, meta = load_world_model(args.checkpoint)
+    encoder, dynamics, decoder, meta = load_world_model(normalize_path(args.checkpoint))
     frame_stack = int(meta.get("frame_stack", "1"))
     base_dim = encoder.shared[0].weight.shape[1] // frame_stack
 
-    dataset = EpisodeATLASDataset(args.data_dir, split=args.split, window_k=args.horizon + 2)
+    dataset = EpisodeATLASDataset(
+        normalize_path(args.data_dir), split=args.split, window_k=args.horizon + 2
+    )
     mse, imm_drift = rollout_mse_by_horizon(
         encoder, dynamics, decoder, dataset, frame_stack, args.horizon, base_dim
     )

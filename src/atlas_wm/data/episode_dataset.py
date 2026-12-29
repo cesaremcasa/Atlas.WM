@@ -20,6 +20,7 @@ from atlas_wm.data.dataset import (
     reject_legacy_normalized,
     resolve_obs_scale,
 )
+from atlas_wm.utils.paths import safe_join
 
 
 class EpisodeATLASDataset(Dataset):
@@ -52,7 +53,7 @@ class EpisodeATLASDataset(Dataset):
 
         self.window_k = window_k
 
-        ids_path = os.path.join(data_dir, f"{split}_episode_ids.npy")
+        ids_path = safe_join(data_dir, f"{split}_episode_ids.npy")
         if not os.path.exists(ids_path):
             raise FileNotFoundError(
                 f"Episode IDs not found at {ids_path}. "
@@ -63,24 +64,34 @@ class EpisodeATLASDataset(Dataset):
         # Same in-memory scaling as ATLASDataset (v4 B2): the world-model and
         # belief pipelines must see identical data regardless of run order.
         self.obs_scale = obs_scale
-        self.obs = np.load(os.path.join(data_dir, f"{split}_obs.npy")).astype(np.float32) / (
-            obs_scale
+        self.obs = (
+            np.load(safe_join(data_dir, f"{split}_obs.npy"), allow_pickle=False).astype(np.float32)
+            / obs_scale
         )
-        self.actions = np.load(os.path.join(data_dir, f"{split}_actions.npy")).astype(np.float32)
+        self.actions = np.load(
+            safe_join(data_dir, f"{split}_actions.npy"), allow_pickle=False
+        ).astype(np.float32)
         self.next_obs = (
-            np.load(os.path.join(data_dir, f"{split}_next_obs.npy")).astype(np.float32) / obs_scale
+            np.load(safe_join(data_dir, f"{split}_next_obs.npy"), allow_pickle=False).astype(
+                np.float32
+            )
+            / obs_scale
         )
-        self.episode_ids = np.load(ids_path).astype(np.int64)
+        self.episode_ids = np.load(ids_path, allow_pickle=False).astype(np.int64)
 
-        physics_path = os.path.join(data_dir, f"{split}_physics.npy")
+        physics_path = safe_join(data_dir, f"{split}_physics.npy")
         self.physics: np.ndarray | None = (
-            np.load(physics_path).astype(np.float32) if os.path.exists(physics_path) else None
+            np.load(physics_path, allow_pickle=False).astype(np.float32)
+            if os.path.exists(physics_path)
+            else None
         )
 
         # v4 B12: optional precomputed causal beliefs (scripts/precompute_belief.py)
-        belief_path = os.path.join(data_dir, f"{split}_belief.npy")
+        belief_path = safe_join(data_dir, f"{split}_belief.npy")
         self.belief: np.ndarray | None = (
-            np.load(belief_path).astype(np.float32) if os.path.exists(belief_path) else None
+            np.load(belief_path, allow_pickle=False).astype(np.float32)
+            if os.path.exists(belief_path)
+            else None
         )
 
         self.valid_indices = self._build_valid_indices()

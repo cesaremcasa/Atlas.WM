@@ -20,6 +20,7 @@ from atlas_wm.checkpointing.io import load_checkpoint
 from atlas_wm.export.onnx_export import export_dynamics, export_encoder
 from atlas_wm.models.continuous_encoder import ContinuousEncoder
 from atlas_wm.models.structured_dynamics import StructuredDynamics
+from atlas_wm.utils.paths import normalize_path, safe_join
 
 MODEL_CLASS = "ContinuousEncoder+StructuredDynamics"
 
@@ -68,8 +69,9 @@ def main() -> None:
     dynamics.eval()
 
     os.makedirs(args.out_dir, exist_ok=True)
-    encoder_path = os.path.join(args.out_dir, "encoder.onnx")
-    dynamics_path = os.path.join(args.out_dir, "dynamics.onnx")
+    out_dir = normalize_path(args.out_dir)
+    encoder_path = safe_join(out_dir, "encoder.onnx")
+    dynamics_path = safe_join(out_dir, "dynamics.onnx")
 
     export_encoder(encoder, encoder_path, input_dim=dims["input_dim"], opset=args.opset)
     export_dynamics(dynamics, dynamics_path, action_dim=dims["action_dim"], opset=args.opset)

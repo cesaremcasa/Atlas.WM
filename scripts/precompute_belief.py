@@ -26,6 +26,7 @@ from atlas_wm.checkpointing.io import load_checkpoint
 from atlas_wm.data.dataset import DEFAULT_OBS_SCALE, reject_legacy_normalized
 from atlas_wm.data.dynamics_features import build_dynamics_features
 from atlas_wm.models.physics_belief import PhysicsBeliefEncoder
+from atlas_wm.utils.paths import normalize_path, safe_join
 
 
 def main() -> None:
@@ -34,7 +35,8 @@ def main() -> None:
     parser.add_argument("--data-dir", default="data/processed")
     args = parser.parse_args()
 
-    reject_legacy_normalized(args.data_dir)
+    data_dir = normalize_path(args.data_dir)
+    reject_legacy_normalized(data_dir)
     state_dict, meta = load_checkpoint(
         args.belief_checkpoint,
         expected_model_class="PhysicsBeliefEncoder",
@@ -52,9 +54,14 @@ def main() -> None:
     enc.eval()
 
     for split in ("train", "val", "test"):
-        obs = np.load(f"{args.data_dir}/{split}_obs.npy").astype(np.float32) / DEFAULT_OBS_SCALE
-        acts = np.load(f"{args.data_dir}/{split}_actions.npy").astype(np.float32)
-        ids = np.load(f"{args.data_dir}/{split}_episode_ids.npy")
+        obs = (
+            np.load(safe_join(data_dir, f"{split}_obs.npy"), allow_pickle=False).astype(np.float32)
+            / DEFAULT_OBS_SCALE
+        )
+        acts = np.load(safe_join(data_dir, f"{split}_actions.npy"), allow_pickle=False).astype(
+            np.float32
+        )
+        ids = np.load(safe_join(data_dir, f"{split}_episode_ids.npy"), allow_pickle=False)
         out = np.zeros((len(obs), int(meta["d_slow"])), dtype=np.float32)
         with torch.no_grad():
             for e in np.unique(ids):
@@ -68,7 +75,7 @@ def main() -> None:
                 # feats step s describes transition ending at row s+2 —
                 # belief for row r uses only frames <= r (causal).
                 out[rows[2:]] = z_seq
-        np.save(f"{args.data_dir}/{split}_belief.npy", out)
+        np.save(safe_join(data_dir, f"{split}_belief.npy"), out)
         print(f"{split}: wrote {out.shape} beliefs")
 
 

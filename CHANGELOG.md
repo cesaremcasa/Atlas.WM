@@ -6,6 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- Legacy `.pt` / `.pth` migration now loads through a restricted unpickler
+  (`weights_only=True` plus an allowlist of tensor reconstruction globals).
+- Dataset, checkpoint, signing-manifest, and config `_base` paths are
+  normalized and, where a base directory is known, constrained to that
+  directory. Manifest entries must be `.safetensors` basenames.
+- NumPy dataset arrays are loaded with `allow_pickle=False`.
+
 ### Release readiness (v4.0.1 pending)
 
 - Package metadata and import-time version are aligned at `4.0.1`; the

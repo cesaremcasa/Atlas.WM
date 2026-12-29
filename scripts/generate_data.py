@@ -15,6 +15,7 @@ import os
 import numpy as np
 
 from atlas_wm.environments.cruel_gridworld import CruelGridworld
+from atlas_wm.utils.paths import normalize_path, safe_join
 
 PHYSICS_KEYS = ("gravity", "friction_agent", "friction_box")
 # v4 B14: per-env physics labels and observation scales. The scale is written
@@ -154,15 +155,16 @@ def generate_with_exploration(
             print(f"  {key}: [{col.min():.3f}, {col.max():.3f}] (variable)")
 
     os.makedirs(out_dir, exist_ok=True)
-    np.save(os.path.join(out_dir, "observations.npy"), obs_array)
-    np.save(os.path.join(out_dir, "actions.npy"), actions_array)
-    np.save(os.path.join(out_dir, "next_observations.npy"), next_obs_array)
-    np.save(os.path.join(out_dir, "physics_params.npy"), physics_array)
-    np.save(os.path.join(out_dir, "episode_ids.npy"), episode_ids_array)
+    out_dir = normalize_path(out_dir)
+    np.save(safe_join(out_dir, "observations.npy"), obs_array)
+    np.save(safe_join(out_dir, "actions.npy"), actions_array)
+    np.save(safe_join(out_dir, "next_observations.npy"), next_obs_array)
+    np.save(safe_join(out_dir, "physics_params.npy"), physics_array)
+    np.save(safe_join(out_dir, "episode_ids.npy"), episode_ids_array)
 
     import json
 
-    with open(os.path.join(out_dir, "obs_scale.json"), "w") as f:
+    with open(safe_join(out_dir, "obs_scale.json"), "w") as f:
         json.dump({"obs_scale": ENVS[env_name]["obs_scale"], "env": env_name}, f)
 
     return True

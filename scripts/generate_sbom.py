@@ -16,6 +16,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from atlas_wm.utils.paths import normalize_path
+
 _PIN_RE = re.compile(
     r"^(?P<name>[A-Za-z0-9][A-Za-z0-9_.-]*)==(?P<version>[^ ;\\]+)"
     r"(?:\s*;\s*(?P<marker>[^\\]+?))?\s*\\?\s*$"
@@ -93,6 +95,8 @@ def validate_sbom(sbom: dict[str, Any]) -> None:
 
 def build_sbom(project_path: Path, lock_path: Path) -> dict[str, Any]:
     """Build a CycloneDX document from exactly two committed input files."""
+    project_path = Path(normalize_path(str(project_path)))
+    lock_path = Path(normalize_path(str(lock_path)))
     project_bytes = project_path.read_bytes()
     lock_bytes = lock_path.read_bytes()
     project = tomllib.loads(project_bytes.decode("utf-8"))
@@ -161,6 +165,7 @@ def build_sbom(project_path: Path, lock_path: Path) -> dict[str, Any]:
 def write_sbom(project_path: Path, lock_path: Path, output_path: Path) -> None:
     """Write a canonical, newline-terminated SBOM."""
     sbom = build_sbom(project_path, lock_path)
+    output_path = Path(normalize_path(str(output_path)))
     output_path.write_text(json.dumps(sbom, ensure_ascii=True, indent=2, sort_keys=True) + "\n")
 
 
