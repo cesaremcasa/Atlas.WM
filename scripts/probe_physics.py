@@ -37,6 +37,7 @@ from atlas_wm.checkpointing.dims import infer_dims
 from atlas_wm.checkpointing.io import load_checkpoint
 from atlas_wm.eval.latent_probe import probe_latent
 from atlas_wm.models.continuous_encoder import ContinuousEncoder
+from atlas_wm.utils.paths import normalize_path, safe_join
 
 # Full column order of the physics array (set by generate_data.py).
 TARGET_NAMES = ["gravity", "friction_agent", "friction_box"]
@@ -104,7 +105,7 @@ def _probe_belief_encoder(
     belief_enc.load_state_dict(belief_enc_state)
     belief_enc.eval()
 
-    ids_path = os.path.join(data_dir, f"{split}_episode_ids.npy")
+    ids_path = safe_join(data_dir, f"{split}_episode_ids.npy")
     if not os.path.exists(ids_path):
         print(
             f"WARNING: episode IDs not found at {ids_path}. "
@@ -195,13 +196,14 @@ def main() -> None:
 
     from atlas_wm.data.dataset import ATLASDataset
 
-    physics_path = f"{args.data_dir}/{args.split}_physics.npy"
+    data_dir = normalize_path(args.data_dir)
+    physics_path = safe_join(data_dir, f"{args.split}_physics.npy")
     if not os.path.exists(physics_path):
         print(f"ERROR: physics labels not found at {physics_path}")
         print("This probe requires a variable-physics dataset (--randomize-physics).")
         return
 
-    physics = np.load(physics_path)
+    physics = np.load(physics_path, allow_pickle=False)
     encoder, meta = _load_encoder(args.checkpoint)
 
     # Feed the probe the same view the encoder was trained on: ATLASDataset
@@ -209,12 +211,12 @@ def main() -> None:
     # trained with frame stacking (v4 B6), the same stacked frames. Row count
     # and order are unchanged by stacking, so physics labels stay aligned.
     frame_stack = int(meta.get("frame_stack", "1"))
-    ds = ATLASDataset(args.data_dir, split=args.split, frame_stack=frame_stack)
+    ds = ATLASDataset(data_dir, split=args.split, frame_stack=frame_stack)
     obs = ds.observations
 
     # Episode-grouped probe split when episode IDs exist (v4 B5, finding M3).
-    eps_path = f"{args.data_dir}/{args.split}_episode_ids.npy"
-    episode_ids = np.load(eps_path) if os.path.exists(eps_path) else None
+    eps_path = safe_join(data_dir, f"{args.split}_episode_ids.npy")
+    episode_ids = np.load(eps_path, allow_pickle=False) if os.path.exists(eps_path) else None
 
     print(f"── Single-step encoder probe (baseline, {len(obs)} samples) ──")
     print(f"   split={args.split!r}, checkpoint={args.checkpoint}\n")
@@ -242,7 +244,7 @@ def main() -> None:
     if args.belief_checkpoint:
         _probe_belief_encoder(
             args.belief_checkpoint,
-            args.data_dir,
+            data_dir,
             args.split,
             args.ridge_alpha,
             args.train_frac,

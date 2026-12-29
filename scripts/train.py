@@ -26,6 +26,7 @@ from atlas_wm.models.continuous_encoder import ContinuousEncoder
 from atlas_wm.models.decoder import Decoder
 from atlas_wm.models.structured_dynamics import StructuredDynamics
 from atlas_wm.training.objectives import ema_update, make_ema_target, vicreg_regularizer
+from atlas_wm.utils.paths import normalize_path, resolve_config_base
 from atlas_wm.utils.seeding import seed_worker, set_seed
 
 _BASE_CONFIG = os.path.join(os.path.dirname(__file__), "..", "configs", "base.yaml")
@@ -46,11 +47,12 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
 
 def load_config(path: str) -> dict[str, Any]:
     """Load a YAML config, resolving the optional ``_base`` key."""
+    path = normalize_path(path)
     with open(path) as f:
         cfg: dict[str, Any] = yaml.safe_load(f)
     base_ref: str | None = cfg.get("_base")
     if base_ref:
-        base_path = os.path.normpath(os.path.join(os.path.dirname(path), base_ref))
+        base_path = resolve_config_base(path, base_ref)
         with open(base_path) as f:
             base: dict[str, Any] = yaml.safe_load(f)
         cfg = _deep_merge(base, cfg)
@@ -178,6 +180,7 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
     checkpoint_dir: str = getattr(args, "output_checkpoint", None) or os.path.join(
         ccfg["checkpoint_dir"], "best_model.safetensors"
     )
+    checkpoint_dir = normalize_path(checkpoint_dir)
     os.makedirs(os.path.dirname(checkpoint_dir) or ".", exist_ok=True)
 
     print("Starting training...")

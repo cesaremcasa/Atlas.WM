@@ -14,6 +14,13 @@ from typing import Any
 
 from safetensors.torch import load_file, save_file
 
+from atlas_wm.utils.paths import (
+    UnsafePathError,
+    normalize_path,
+    reject_unsafe_path_string,
+    safe_join,
+)
+
 REQUIRED_METADATA_KEYS = frozenset(
     {
         "model_class",
@@ -67,6 +74,7 @@ def save_checkpoint(
         MetadataError: If any required key is missing from metadata.
         ValueError: If path does not end with .safetensors.
     """
+    reject_unsafe_path_string(path)
     if not path.endswith(".safetensors"):
         raise ValueError(
             f"Checkpoint path must end with .safetensors, got: {path!r}. "
@@ -80,8 +88,9 @@ def save_checkpoint(
             f"Required: {sorted(REQUIRED_METADATA_KEYS)}"
         )
 
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    save_file(state_dict, path, metadata=metadata)
+    resolved = normalize_path(path)
+    os.makedirs(os.path.dirname(resolved), exist_ok=True)
+    save_file(state_dict, resolved, metadata=metadata)
 
 
 def load_checkpoint(
@@ -116,6 +125,11 @@ def load_checkpoint(
         EnvHashMismatch: If strict_env=True and env hashes differ.
         SignatureMismatch: If signature verification fails (when enabled).
     """
+    try:
+        reject_unsafe_path_string(path)
+    except UnsafePathError as exc:
+        raise UnsafeFormatError(str(exc)) from exc
+
     if path.endswith(".pt") or path.endswith(".pth"):
         raise UnsafeFormatError(
             f"Refusing to load {path!r}: .pt/.pth files use pickle and are unsafe. "
@@ -126,6 +140,12 @@ def load_checkpoint(
     if not path.endswith(".safetensors"):
         raise UnsafeFormatError(
             f"Refusing to load {path!r}: only .safetensors files are supported (AD-4)."
+        )
+
+    path = normalize_path(path)
+    if not path.endswith(".safetensors"):
+        raise UnsafeFormatError(
+            f"Refusing to load {path!r}: resolved path is not a .safetensors file (AD-4)."
         )
 
     if not os.path.exists(path):
@@ -178,7 +198,7 @@ def _verify_signature(path: str, fail_closed: bool = False) -> None:
     silently skipped verification, and a file NOT LISTED in an otherwise
     valid manifest previously loaded cleanly.
     """
-    manifest_path = os.path.join(os.path.dirname(path), "manifest.sig")
+    manifest_path = safe_join(os.path.dirname(path) or ".", "manifest.sig")
     if not os.path.exists(manifest_path):
         if fail_closed:
             raise SignatureMismatch(

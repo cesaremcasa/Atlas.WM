@@ -17,6 +17,7 @@ import os
 import sys
 
 from atlas_wm.checkpointing.signing import build_manifest, write_manifest
+from atlas_wm.utils.paths import normalize_path, safe_join
 
 
 def main() -> None:
@@ -56,15 +57,16 @@ def main() -> None:
         print(f"ERROR: directory not found: {args.dir!r}", file=sys.stderr)
         sys.exit(1)
 
-    safetensors_files = [f for f in os.listdir(args.dir) if f.endswith(".safetensors")]
+    checkpoint_dir = normalize_path(args.dir)
+    safetensors_files = [f for f in os.listdir(checkpoint_dir) if f.endswith(".safetensors")]
     if not safetensors_files:
         print(f"No .safetensors files found in {args.dir!r}.", file=sys.stderr)
         sys.exit(1)
 
     print(f"Signing {len(safetensors_files)} checkpoint(s) in {args.dir!r} ...")
-    manifest = build_manifest(args.dir, key)
+    manifest = build_manifest(checkpoint_dir, key)
 
-    manifest_path = os.path.join(args.dir, "manifest.sig")
+    manifest_path = safe_join(checkpoint_dir, "manifest.sig")
     write_manifest(manifest_path, manifest)
 
     print(f"Written: {manifest_path}")

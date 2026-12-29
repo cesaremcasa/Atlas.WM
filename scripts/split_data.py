@@ -15,6 +15,8 @@ import os
 
 import numpy as np
 
+from atlas_wm.utils.paths import normalize_path, safe_join
+
 _RAW_FILES = (
     "observations.npy",
     "actions.npy",
@@ -33,8 +35,9 @@ def raw_fingerprint(raw_dir: str) -> str:
     finding M4).
     """
     h = hashlib.sha256()
+    raw_dir = normalize_path(raw_dir)
     for name in _RAW_FILES:
-        path = os.path.join(raw_dir, name)
+        path = safe_join(raw_dir, name)
         h.update(name.encode())
         if not os.path.exists(path):
             h.update(b":absent")
@@ -52,7 +55,10 @@ def split_data(
     val_frac: float = 0.1,
     force: bool = False,
 ) -> None:
-    sentinel = os.path.join(processed_dir, ".split")
+    raw_dir = normalize_path(raw_dir)
+    os.makedirs(processed_dir, exist_ok=True)
+    processed_dir = normalize_path(processed_dir)
+    sentinel = safe_join(processed_dir, ".split")
     fingerprint = raw_fingerprint(raw_dir)
     if os.path.exists(sentinel) and not force:
         with open(sentinel) as f:
@@ -62,18 +68,19 @@ def split_data(
             return
         print("Raw data changed since last split — re-splitting")
 
-    obs = np.load(os.path.join(raw_dir, "observations.npy"))
-    actions = np.load(os.path.join(raw_dir, "actions.npy"))
-    next_obs = np.load(os.path.join(raw_dir, "next_observations.npy"))
+    obs = np.load(safe_join(raw_dir, "observations.npy"), allow_pickle=False)
+    actions = np.load(safe_join(raw_dir, "actions.npy"), allow_pickle=False)
+    next_obs = np.load(safe_join(raw_dir, "next_observations.npy"), allow_pickle=False)
 
-    physics_path = os.path.join(raw_dir, "physics_params.npy")
-    physics = np.load(physics_path) if os.path.exists(physics_path) else None
+    physics_path = safe_join(raw_dir, "physics_params.npy")
+    physics = np.load(physics_path, allow_pickle=False) if os.path.exists(physics_path) else None
 
-    episode_ids_path = os.path.join(raw_dir, "episode_ids.npy")
-    episode_ids = np.load(episode_ids_path) if os.path.exists(episode_ids_path) else None
+    episode_ids_path = safe_join(raw_dir, "episode_ids.npy")
+    episode_ids = (
+        np.load(episode_ids_path, allow_pickle=False) if os.path.exists(episode_ids_path) else None
+    )
 
     total = len(obs)
-    os.makedirs(processed_dir, exist_ok=True)
 
     if episode_ids is not None:
         # Split by episode (not by transition index) to prevent physics
@@ -109,13 +116,13 @@ def split_data(
 
     for name, mask in masks.items():
         count = int(mask.sum())
-        np.save(os.path.join(processed_dir, f"{name}_obs.npy"), obs[mask])
-        np.save(os.path.join(processed_dir, f"{name}_actions.npy"), actions[mask])
-        np.save(os.path.join(processed_dir, f"{name}_next_obs.npy"), next_obs[mask])
+        np.save(safe_join(processed_dir, f"{name}_obs.npy"), obs[mask])
+        np.save(safe_join(processed_dir, f"{name}_actions.npy"), actions[mask])
+        np.save(safe_join(processed_dir, f"{name}_next_obs.npy"), next_obs[mask])
         if physics is not None:
-            np.save(os.path.join(processed_dir, f"{name}_physics.npy"), physics[mask])
+            np.save(safe_join(processed_dir, f"{name}_physics.npy"), physics[mask])
         if episode_ids is not None:
-            np.save(os.path.join(processed_dir, f"{name}_episode_ids.npy"), episode_ids[mask])
+            np.save(safe_join(processed_dir, f"{name}_episode_ids.npy"), episode_ids[mask])
         print(f"  {name}: {count} samples")
 
     extras = []
@@ -129,16 +136,16 @@ def split_data(
     # Legacy cleanup: pre-v4 train.py normalized the split files in place and
     # left a .normalized sentinel; the datasets now refuse to load such dirs.
     # A fresh split is unnormalized, so drop the stale marker.
-    normalized_sentinel = os.path.join(processed_dir, ".normalized")
+    normalized_sentinel = safe_join(processed_dir, ".normalized")
     if os.path.exists(normalized_sentinel):
         os.remove(normalized_sentinel)
         print("Removed legacy .normalized sentinel")
 
-    scale_src = os.path.join(raw_dir, "obs_scale.json")
+    scale_src = safe_join(raw_dir, "obs_scale.json")
     if os.path.exists(scale_src):
         import shutil
 
-        shutil.copy(scale_src, os.path.join(processed_dir, "obs_scale.json"))
+        shutil.copy(scale_src, safe_join(processed_dir, "obs_scale.json"))
 
     with open(sentinel, "w") as f:
         f.write(fingerprint + "\n")

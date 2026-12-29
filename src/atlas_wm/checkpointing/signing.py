@@ -22,6 +22,14 @@ import os
 from dataclasses import dataclass
 from typing import Any
 
+from atlas_wm.utils.paths import (
+    UnsafePathError,
+    normalize_path,
+    reject_unsafe_path_string,
+    safe_basename,
+    safe_join,
+)
+
 
 @dataclass
 class ManifestMismatch:
@@ -31,6 +39,7 @@ class ManifestMismatch:
 
 def _hmac_file(path: str, key: bytes) -> str:
     """Return HMAC-SHA256 hex digest of a file's contents."""
+    path = normalize_path(path)
     h = hmac.new(key, digestmod=hashlib.sha256)
     with open(path, "rb") as f:
         while chunk := f.read(65536):
@@ -53,9 +62,11 @@ def build_manifest(checkpoint_dir: str, key: bytes) -> dict[str, Any]:
     Returns the manifest dict (not yet written to disk).
     """
     files: dict[str, str] = {}
+    checkpoint_dir = normalize_path(checkpoint_dir)
     for name in sorted(os.listdir(checkpoint_dir)):
         if name.endswith(".safetensors"):
-            full_path = os.path.join(checkpoint_dir, name)
+            safe_basename(name)
+            full_path = safe_join(checkpoint_dir, name)
             files[name] = _hmac_file(full_path, key)
 
     manifest_hmac = _hmac_bytes(_serialize_files(files), key)
@@ -64,6 +75,7 @@ def build_manifest(checkpoint_dir: str, key: bytes) -> dict[str, Any]:
 
 def write_manifest(manifest_path: str, manifest: dict[str, Any]) -> None:
     """Write manifest dict to manifest_path as JSON."""
+    manifest_path = normalize_path(manifest_path)
     with open(manifest_path, "w") as f:
         json.dump(manifest, f, indent=2, sort_keys=True)
         f.write("\n")
@@ -71,6 +83,7 @@ def write_manifest(manifest_path: str, manifest: dict[str, Any]) -> None:
 
 def load_manifest(manifest_path: str) -> dict[str, Any]:
     """Load and return the raw manifest dict from disk."""
+    manifest_path = normalize_path(manifest_path)
     with open(manifest_path) as f:
         manifest: dict[str, Any] = json.load(f)
     return manifest
@@ -101,9 +114,17 @@ def verify_manifest(manifest_path: str, key: bytes) -> list[ManifestMismatch]:
         )
         return mismatches
 
-    checkpoint_dir = os.path.dirname(manifest_path)
+    checkpoint_dir = os.path.dirname(normalize_path(manifest_path))
     for filename, expected_hmac in files.items():
-        full_path = os.path.join(checkpoint_dir, filename)
+        try:
+            reject_unsafe_path_string(filename)
+            safe_basename(filename)
+            if not filename.endswith(".safetensors"):
+                raise UnsafePathError(f"manifest entry {filename!r} is not a .safetensors basename")
+            full_path = safe_join(checkpoint_dir, filename)
+        except UnsafePathError as exc:
+            mismatches.append(ManifestMismatch(path=filename, reason=str(exc)))
+            continue
         if not os.path.exists(full_path):
             mismatches.append(
                 ManifestMismatch(path=filename, reason=f"file not found at {full_path!r}")

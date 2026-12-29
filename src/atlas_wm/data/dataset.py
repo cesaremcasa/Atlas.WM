@@ -4,6 +4,8 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
+from atlas_wm.utils.paths import safe_join
+
 # CruelGridworld coordinates live in [0, grid_size] with grid_size = 20.
 # Observations are scaled by this constant in memory at load time; the split
 # files on disk are never modified (v4 B2). Every consumer of the processed
@@ -17,7 +19,7 @@ def resolve_obs_scale(data_dir: str, obs_scale: float) -> float:
     (v4 B14 — MuJoCo observations live in [-1.2, 1.2], not [0, 20])."""
     import json
 
-    path = os.path.join(data_dir, "obs_scale.json")
+    path = safe_join(data_dir, "obs_scale.json")
     if obs_scale == DEFAULT_OBS_SCALE and os.path.exists(path):
         with open(path) as f:
             return float(json.load(f)["obs_scale"])
@@ -33,7 +35,7 @@ def reject_legacy_normalized(data_dir: str) -> None:
     exact failure mode that made belief-probe numbers unfalsifiable (roadmap
     finding C5).
     """
-    if os.path.exists(os.path.join(data_dir, ".normalized")):
+    if os.path.exists(safe_join(data_dir, ".normalized")):
         raise RuntimeError(
             f"{data_dir} was normalized in place by a pre-v4 version of "
             "scripts/train.py, so its files are already divided by 20. "
@@ -73,9 +75,9 @@ class ATLASDataset(Dataset):
         reject_legacy_normalized(data_dir)
         obs_scale = resolve_obs_scale(data_dir, obs_scale)
 
-        obs_path = f"{data_dir}/{split}_obs.npy"
-        actions_path = f"{data_dir}/{split}_actions.npy"
-        next_obs_path = f"{data_dir}/{split}_next_obs.npy"
+        obs_path = safe_join(data_dir, f"{split}_obs.npy")
+        actions_path = safe_join(data_dir, f"{split}_actions.npy")
+        next_obs_path = safe_join(data_dir, f"{split}_next_obs.npy")
 
         if not os.path.exists(obs_path):
             raise FileNotFoundError(
@@ -85,18 +87,18 @@ class ATLASDataset(Dataset):
 
         self.obs_scale = obs_scale
         self.frame_stack = frame_stack
-        obs = np.load(obs_path).astype(np.float32) / obs_scale
-        next_obs = np.load(next_obs_path).astype(np.float32) / obs_scale
-        self.actions = np.load(actions_path).astype(np.float32)
+        obs = np.load(obs_path, allow_pickle=False).astype(np.float32) / obs_scale
+        next_obs = np.load(next_obs_path, allow_pickle=False).astype(np.float32) / obs_scale
+        self.actions = np.load(actions_path, allow_pickle=False).astype(np.float32)
 
         if frame_stack == 2:
-            ids_path = f"{data_dir}/{split}_episode_ids.npy"
+            ids_path = safe_join(data_dir, f"{split}_episode_ids.npy")
             if not os.path.exists(ids_path):
                 raise FileNotFoundError(
                     f"frame_stack=2 requires episode IDs at {ids_path}. "
                     "Re-run scripts/generate_data.py + scripts/split_data.py."
                 )
-            ids = np.load(ids_path)
+            ids = np.load(ids_path, allow_pickle=False)
             prev = np.empty_like(obs)
             prev[1:] = obs[:-1]
             prev[0] = obs[0]

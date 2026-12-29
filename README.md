@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.1+-orange.svg)](https://pytorch.org/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-v4.0.0%20released-green.svg)](CHANGELOG.md)
+[![Status](https://img.shields.io/badge/status-v4.0.1%20released-green.svg)](CHANGELOG.md)
 
 A **small, structured, verifiable, CPU-trainable world model** for physics
 identification research - the auditable counterpoint to billion-parameter
@@ -12,7 +12,7 @@ with *architectural* guarantees; every claim in this repository is backed by
 a committed script, a reproducible number, and a regression test - including
 two public retractions of v3.x findings that did not survive re-verification.
 
-**Author:** Cesar Augusto · **v4.0.0** (2026-07-04, PRs #25 to #44)
+**Author:** Cesar Augusto · **v4.0.1** (2026-08-18, PRs #45 to #59)
 
 Evolução e verificação do projeto: [`WIKI.md`](WIKI.md).
 Papers e pesquisas de apoio do futuro agente: `AI Search/Papers/` e

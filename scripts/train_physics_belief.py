@@ -50,6 +50,7 @@ from atlas_wm.models.physics_belief import (
     gaussian_nll,
 )
 from atlas_wm.training.objectives import info_nce
+from atlas_wm.utils.paths import normalize_path, resolve_config_base, safe_join
 from atlas_wm.utils.seeding import seed_worker, set_seed
 
 _BASE_CONFIG = os.path.join(os.path.dirname(__file__), "..", "configs", "base.yaml")
@@ -81,11 +82,12 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
 
 
 def load_config(path: str) -> dict[str, Any]:
+    path = normalize_path(path)
     with open(path) as f:
         cfg: dict[str, Any] = yaml.safe_load(f)
     base_ref: str | None = cfg.get("_base")
     if base_ref:
-        base_path = os.path.normpath(os.path.join(os.path.dirname(path), base_ref))
+        base_path = resolve_config_base(path, base_ref)
         with open(base_path) as f:
             base: dict[str, Any] = yaml.safe_load(f)
         cfg = _deep_merge(base, cfg)
@@ -117,7 +119,7 @@ def train_belief_encoder(args: argparse.Namespace) -> None:
     import os as _os
 
     env_name = "cruel"
-    scale_meta = _os.path.join(data_dir, "obs_scale.json")
+    scale_meta = safe_join(data_dir, "obs_scale.json")
     if _os.path.exists(scale_meta):
         with open(scale_meta) as _f:
             env_name = _json.load(_f).get("env", "cruel")
@@ -206,6 +208,7 @@ def train_belief_encoder(args: argparse.Namespace) -> None:
     )
     if not checkpoint_path.endswith(".safetensors"):
         checkpoint_path = os.path.splitext(checkpoint_path)[0] + ".safetensors"
+    checkpoint_path = normalize_path(checkpoint_path)
     os.makedirs(os.path.dirname(checkpoint_path) or ".", exist_ok=True)
 
     best_val_r2 = -float("inf")
